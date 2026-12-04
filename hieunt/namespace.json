@@ -26,12 +26,25 @@
   "templating": {
     "list": [
       {
+        "type": "datasource",
+        "name": "datasource",
+        "label": "Prometheus",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "refresh": 1,
+        "regex": ""
+      },
+      {
         "type": "query",
         "name": "cluster",
         "label": "Cluster",
         "datasource": {
           "type": "prometheus",
-          "uid": "kubeopt-prom"
+          "uid": "${datasource}"
         },
         "definition": "label_values(kubeopt:workload:inventory, cluster)",
         "query": {
@@ -42,11 +55,12 @@
         "refresh": 2,
         "sort": 1,
         "multi": false,
-        "includeAll": false,
+        "includeAll": true,
         "hide": 0,
         "current": {},
         "options": [],
-        "regex": ""
+        "regex": "",
+        "allValue": ".*"
       },
       {
         "type": "query",
@@ -54,11 +68,11 @@
         "label": "Namespace",
         "datasource": {
           "type": "prometheus",
-          "uid": "kubeopt-prom"
+          "uid": "${datasource}"
         },
-        "definition": "label_values(kube_namespace_status_phase{cluster=\"$cluster\"}, namespace)",
+        "definition": "label_values(kube_namespace_status_phase{cluster=~\"$cluster\"}, namespace)",
         "query": {
-          "query": "label_values(kube_namespace_status_phase{cluster=\"$cluster\"}, namespace)",
+          "query": "label_values(kube_namespace_status_phase{cluster=~\"$cluster\"}, namespace)",
           "refId": "var-namespace",
           "qryType": 1
         },
@@ -144,16 +158,16 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "sum (kubeopt:container_cpu:cores{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) * 1000",
+          "expr": "sum (kubeopt:container_cpu:cores{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) * 1000",
           "legendFormat": "dùng",
           "format": "time_series",
           "instant": false,
@@ -204,16 +218,16 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "sum (kubeopt:container_cpu_requests:value{cluster=\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,pod,container) kubeopt:container_running:bool{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) * 1000",
+          "expr": "sum (kubeopt:container_cpu_requests:value{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,pod,container) kubeopt:container_running:bool{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) * 1000",
           "legendFormat": "requests",
           "format": "time_series",
           "instant": false,
@@ -264,16 +278,16 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "sum (kubeopt:container_ram:bytes{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) / 1048576",
+          "expr": "sum (kubeopt:container_ram:bytes{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) / 1048576",
           "legendFormat": "dùng",
           "format": "time_series",
           "instant": false,
@@ -324,16 +338,16 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "sum (kubeopt:container_ram_requests:value{cluster=\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,pod,container) kubeopt:container_running:bool{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) / 1048576",
+          "expr": "sum (kubeopt:container_ram_requests:value{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,pod,container) kubeopt:container_running:bool{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) / 1048576",
           "legendFormat": "requests",
           "format": "time_series",
           "instant": false,
@@ -384,16 +398,16 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "count by (workload_kind) (kubeopt:workload:inventory{cluster=\"${cluster}\",namespace=~\"${namespace}\"})",
+          "expr": "count by (workload_kind) (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\"})",
           "legendFormat": "{{workload_kind}}",
           "format": "time_series",
           "instant": false,
@@ -444,16 +458,16 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "100 * count(kubeopt:workload:expected_containers{cluster=\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,workload_kind,workload) kubeopt:workload_cpu:cores{cluster=\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,workload_kind,workload) kubeopt:workload_ram:bytes{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) / count(kubeopt:workload:expected_containers{cluster=\"${cluster}\",namespace=~\"${namespace}\"})",
+          "expr": "100 * count(kubeopt:workload:expected_containers{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,workload_kind,workload) kubeopt:workload_cpu:cores{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,workload_kind,workload) kubeopt:workload_ram:bytes{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) / count(kubeopt:workload:expected_containers{cluster=~\"${cluster}\",namespace=~\"${namespace}\"})",
           "legendFormat": "độ phủ",
           "format": "time_series",
           "instant": false,
@@ -512,16 +526,16 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "sum by (cluster,namespace) (kubeopt:container_cpu:cores{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) * 1000",
+          "expr": "sum by (cluster,namespace) (kubeopt:container_cpu:cores{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) * 1000",
           "legendFormat": "{{namespace}} dùng",
           "format": "time_series",
           "instant": false,
@@ -532,9 +546,9 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "sum by (cluster,namespace) (kubeopt:container_cpu_requests:value{cluster=\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,pod,container) kubeopt:container_running:bool{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) * 1000",
+          "expr": "sum by (cluster,namespace) (kubeopt:container_cpu_requests:value{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,pod,container) kubeopt:container_running:bool{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) * 1000",
           "legendFormat": "{{namespace}} requests",
           "format": "time_series",
           "instant": false,
@@ -588,16 +602,16 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "sum by (cluster,namespace) (kubeopt:container_ram:bytes{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) / 1048576",
+          "expr": "sum by (cluster,namespace) (kubeopt:container_ram:bytes{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) / 1048576",
           "legendFormat": "{{namespace}} dùng",
           "format": "time_series",
           "instant": false,
@@ -608,9 +622,9 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "sum by (cluster,namespace) (kubeopt:container_ram_requests:value{cluster=\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,pod,container) kubeopt:container_running:bool{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) / 1048576",
+          "expr": "sum by (cluster,namespace) (kubeopt:container_ram_requests:value{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,pod,container) kubeopt:container_running:bool{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) / 1048576",
           "legendFormat": "{{namespace}} requests",
           "format": "time_series",
           "instant": false,
@@ -677,16 +691,16 @@
       "description": "Trạng thái: Scale 0 / Chưa có container chạy / Thiếu metrics / Có metrics (PROMQL §4). Tổng workload chỉ có khi số container đo được = số container KSM báo running. Bấm workload để mở tầng 3.",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "max by (cluster,namespace,workload_kind,workload) ((0 * (kubeopt:workload:inventory{cluster=\"${cluster}\",namespace=~\"${namespace}\"} == 0) + 1) or (0 * (kubeopt:workload:inventory{cluster=\"${cluster}\",namespace=~\"${namespace}\"} > 0 unless on(cluster,namespace,workload_kind,workload) kubeopt:workload:expected_containers{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) + 2) or (0 * (kubeopt:workload:expected_containers{cluster=\"${cluster}\",namespace=~\"${namespace}\"} unless on(cluster,namespace,workload_kind,workload) (kubeopt:workload_cpu:cores{cluster=\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,workload_kind,workload) kubeopt:workload_ram:bytes{cluster=\"${cluster}\",namespace=~\"${namespace}\"})) + 3) or (0 * (kubeopt:workload:expected_containers{cluster=\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,workload_kind,workload) kubeopt:workload_cpu:cores{cluster=\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,workload_kind,workload) kubeopt:workload_ram:bytes{cluster=\"${cluster}\",namespace=~\"${namespace}\"}) + 4))",
+          "expr": "max by (cluster,namespace,workload_kind,workload) ((0 * (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} == 0) + 1) or (0 * (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} > 0 unless on(cluster,namespace,workload_kind,workload) kubeopt:workload:expected_containers{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) + 2) or (0 * (kubeopt:workload:expected_containers{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} unless on(cluster,namespace,workload_kind,workload) (kubeopt:workload_cpu:cores{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,workload_kind,workload) kubeopt:workload_ram:bytes{cluster=~\"${cluster}\",namespace=~\"${namespace}\"})) + 3) or (0 * (kubeopt:workload:expected_containers{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,workload_kind,workload) kubeopt:workload_cpu:cores{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} and on(cluster,namespace,workload_kind,workload) kubeopt:workload_ram:bytes{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) + 4))",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -697,9 +711,9 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:inventory{cluster=\"${cluster}\",namespace=~\"${namespace}\"})",
+          "expr": "max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\"})",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -710,9 +724,9 @@
           "refId": "C",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:available{cluster=\"${cluster}\",namespace=~\"${namespace}\"})",
+          "expr": "max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:available{cluster=~\"${cluster}\",namespace=~\"${namespace}\"})",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -723,9 +737,9 @@
           "refId": "D",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "kubeopt:workload_cpu:cores{cluster=\"${cluster}\",namespace=~\"${namespace}\"} * 1000",
+          "expr": "kubeopt:workload_cpu:cores{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} * 1000",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -736,9 +750,9 @@
           "refId": "E",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "kubeopt:workload_ram:bytes{cluster=\"${cluster}\",namespace=~\"${namespace}\"} / 1048576",
+          "expr": "kubeopt:workload_ram:bytes{cluster=~\"${cluster}\",namespace=~\"${namespace}\"} / 1048576",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -749,9 +763,9 @@
           "refId": "F",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "quantile_over_time(0.95, kubeopt:workload_cpu:cores{cluster=\"${cluster}\",namespace=~\"${namespace}\"}[${window}]) * 1000",
+          "expr": "quantile_over_time(0.95, kubeopt:workload_cpu:cores{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}[${window}]) * 1000",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -762,9 +776,9 @@
           "refId": "G",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "quantile_over_time(0.95, kubeopt:workload_ram:bytes{cluster=\"${cluster}\",namespace=~\"${namespace}\"}[${window}]) / 1048576",
+          "expr": "quantile_over_time(0.95, kubeopt:workload_ram:bytes{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}[${window}]) / 1048576",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -775,9 +789,9 @@
           "refId": "H",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "100 * ((count_over_time(kubeopt:workload_cpu:cores{cluster=\"${cluster}\",namespace=~\"${namespace}\"}[${window}]) or on(cluster,namespace,workload_kind,workload) (0 * count_over_time(kubeopt:workload:expected_containers{cluster=\"${cluster}\",namespace=~\"${namespace}\"}[${window}]))) / on(cluster,namespace,workload_kind,workload) count_over_time(kubeopt:workload:expected_containers{cluster=\"${cluster}\",namespace=~\"${namespace}\"}[${window}]))",
+          "expr": "100 * ((count_over_time(kubeopt:workload_cpu:cores{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}[${window}]) or on(cluster,namespace,workload_kind,workload) (0 * count_over_time(kubeopt:workload:expected_containers{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}[${window}]))) / on(cluster,namespace,workload_kind,workload) count_over_time(kubeopt:workload:expected_containers{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}[${window}]))",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -788,9 +802,9 @@
           "refId": "I",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "100 * ((count_over_time(kubeopt:workload_ram:bytes{cluster=\"${cluster}\",namespace=~\"${namespace}\"}[${window}]) or on(cluster,namespace,workload_kind,workload) (0 * count_over_time(kubeopt:workload:expected_containers{cluster=\"${cluster}\",namespace=~\"${namespace}\"}[${window}]))) / on(cluster,namespace,workload_kind,workload) count_over_time(kubeopt:workload:expected_containers{cluster=\"${cluster}\",namespace=~\"${namespace}\"}[${window}]))",
+          "expr": "100 * ((count_over_time(kubeopt:workload_ram:bytes{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}[${window}]) or on(cluster,namespace,workload_kind,workload) (0 * count_over_time(kubeopt:workload:expected_containers{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}[${window}]))) / on(cluster,namespace,workload_kind,workload) count_over_time(kubeopt:workload:expected_containers{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}[${window}]))",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -894,7 +908,7 @@
                 "value": [
                   {
                     "title": "Mở ${__value.raw}",
-                    "url": "/d/k8s-res-workload/workload?var-cluster=${cluster}&var-namespace=${__data.fields.namespace}&var-workload_kind=${__data.fields.workload_kind}&var-workload=${__value.raw}&${__url_time_range}",
+                    "url": "/d/k8s-res-workload/workload?${cluster:queryparam}&var-namespace=${__data.fields.namespace}&var-workload_kind=${__data.fields.workload_kind}&var-workload=${__value.raw}&${__url_time_range}",
                     "targetBlank": false
                   }
                 ]
@@ -1027,16 +1041,16 @@
       "description": "Annotation trên Deployment/StatefulSet (không đọc annotation Pod). Ô trống = không đặt. Workload ghi đè namespace, namespace ghi đè policy mặc định (DESIGN.md §4).",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "max by (cluster,namespace,workload_kind,workload,label_team) (label_replace(label_replace(kube_deployment_labels{cluster=\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"deployment\", \"(.+)\"), \"workload_kind\", \"Deployment\", \"\", \"\") or label_replace(label_replace(kube_statefulset_labels{cluster=\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"statefulset\", \"(.+)\"), \"workload_kind\", \"StatefulSet\", \"\", \"\"))",
+          "expr": "max by (cluster,namespace,workload_kind,workload,label_team) (label_replace(label_replace(kube_deployment_labels{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"deployment\", \"(.+)\"), \"workload_kind\", \"Deployment\", \"\", \"\") or label_replace(label_replace(kube_statefulset_labels{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"statefulset\", \"(.+)\"), \"workload_kind\", \"StatefulSet\", \"\", \"\"))",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -1047,9 +1061,9 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "max by (cluster,namespace,workload_kind,workload,annotation_kubeopt_io_ignore,annotation_kubeopt_io_headroom_cpu,annotation_kubeopt_io_headroom_memory,annotation_kubeopt_io_min_cpu,annotation_kubeopt_io_min_memory,annotation_kubeopt_io_cpu_limit_policy,annotation_kubeopt_io_max_decrease,annotation_kubeopt_io_helm_values_path) (label_replace(label_replace(kube_deployment_annotations{cluster=\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"deployment\", \"(.+)\"), \"workload_kind\", \"Deployment\", \"\", \"\") or label_replace(label_replace(kube_statefulset_annotations{cluster=\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"statefulset\", \"(.+)\"), \"workload_kind\", \"StatefulSet\", \"\", \"\"))",
+          "expr": "max by (cluster,namespace,workload_kind,workload,annotation_kubeopt_io_ignore,annotation_kubeopt_io_headroom_cpu,annotation_kubeopt_io_headroom_memory,annotation_kubeopt_io_min_cpu,annotation_kubeopt_io_min_memory,annotation_kubeopt_io_cpu_limit_policy,annotation_kubeopt_io_max_decrease,annotation_kubeopt_io_helm_values_path) (label_replace(label_replace(kube_deployment_annotations{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"deployment\", \"(.+)\"), \"workload_kind\", \"Deployment\", \"\", \"\") or label_replace(label_replace(kube_statefulset_annotations{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"statefulset\", \"(.+)\"), \"workload_kind\", \"StatefulSet\", \"\", \"\"))",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -1139,16 +1153,16 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "kubeopt-prom"
+        "uid": "${datasource}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "max by (cluster,namespace,label_team) (kube_namespace_labels{cluster=\"${cluster}\",namespace=~\"${namespace}\"})",
+          "expr": "max by (cluster,namespace,label_team) (kube_namespace_labels{cluster=~\"${cluster}\",namespace=~\"${namespace}\"})",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -1159,9 +1173,9 @@
           "refId": "B",
           "datasource": {
             "type": "prometheus",
-            "uid": "kubeopt-prom"
+            "uid": "${datasource}"
           },
-          "expr": "max by (cluster,namespace,annotation_kubeopt_io_ignore,annotation_kubeopt_io_headroom_cpu,annotation_kubeopt_io_headroom_memory,annotation_kubeopt_io_min_cpu,annotation_kubeopt_io_min_memory,annotation_kubeopt_io_cpu_limit_policy,annotation_kubeopt_io_max_decrease) (kube_namespace_annotations{cluster=\"${cluster}\",namespace=~\"${namespace}\"})",
+          "expr": "max by (cluster,namespace,annotation_kubeopt_io_ignore,annotation_kubeopt_io_headroom_cpu,annotation_kubeopt_io_headroom_memory,annotation_kubeopt_io_min_cpu,annotation_kubeopt_io_min_memory,annotation_kubeopt_io_cpu_limit_policy,annotation_kubeopt_io_max_decrease) (kube_namespace_annotations{cluster=~\"${cluster}\",namespace=~\"${namespace}\"})",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,

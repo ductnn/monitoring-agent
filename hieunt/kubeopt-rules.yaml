@@ -1,22 +1,23 @@
-# Recording rules kubeopt:* (T12) — tổng quát theo workload_kind (Deployment, StatefulSet).
+# Recording rules kubeopt:* — usage và cấu hình CPU/RAM theo container của Deployment và StatefulSet.
 #
-# Nguồn công thức: PROMQL.md §2 (23 rule lab:*). Đổi:
-#   - nhãn `deployment` -> `workload` + `workload_kind`
-#   - pod_workload:info / workload:inventory / workload:available có thêm nhánh StatefulSet
-#   - peak_* dùng lại kubeopt:workload_container:expected_count thay vì đếm lại expected
-# Cluster lab (containerd) có nhãn gốc namespace/pod/container trên cAdvisor -> chỉ có nhánh nhãn gốc.
-# DaemonSet, Job, CronJob, ReplicaSet không có Deployment chủ, Pod tĩnh (owner Node) KHÔNG nằm trong
+# Nguồn: kube-state-metrics (kube_pod_owner, kube_replicaset_owner, kube_*_replicas,
+# kube_pod_container_resource_*, kube_pod_container_status_running) và cAdvisor của kubelet
+# (container_cpu_usage_seconds_total, container_memory_working_set_bytes có nhãn namespace/pod/container).
+#
+# Khóa chuẩn: cluster, namespace, workload_kind, workload, container.
+# Nhãn `cluster` là TÙY CHỌN: nếu series có nhãn cluster (Prometheus/Thanos/Mimir gom nhiều cụm,
+# hoặc relabel lúc scrape) thì kết quả tách theo cụm; nếu không có, kết quả mang cluster rỗng và
+# dashboard vẫn chạy (biến Cluster = All).
+# DaemonSet, Job/CronJob, ReplicaSet không có Deployment chủ, Pod tĩnh không nằm trong
 # kubeopt:pod_workload:info nên không xuất hiện ở các rule workload.
-#
-# Khóa chuẩn (DESIGN.md R8): cluster, namespace, workload_kind, workload, container.
 # Rules trong cùng group chạy tuần tự, rule sau đọc kết quả rule trước cùng timestamp.
-# Sinh ConfigMap: xem prometheus/LOAD_RULES.md (không sửa tay prometheus/k8s/21-rules.cm.yaml).
+# Cách nạp lên từng cụm: xem README.md (deploy.sh render|apply).
 groups:
   - name: kubeopt-k8s-resource
     interval: 1m
     # cAdvisor gắn timestamp thu thập (sớm hơn lúc scrape) -> mẫu có ts < t có thể vào TSDB SAU khi
-    # rule evaluate tại t, rule bỏ sót mẫu mới nhất (đo live T12: lệch tới ~40% RAM ở 1 phút).
-    # Evaluate tại t-1m (> scrape_interval 30s + độ trễ cAdvisor) để dữ liệu nguồn đã đủ.
+    # rule evaluate tại t, rule bỏ sót mẫu mới nhất. Evaluate tại t-1m (> scrape_interval + độ trễ
+    # cAdvisor) để dữ liệu nguồn đã đủ. Cần Prometheus >= 2.53; bản cũ hơn: deploy.sh --no-query-offset.
     query_offset: 1m
     rules:
       # ---------- Owner mapping và inventory ----------
@@ -24,40 +25,40 @@ groups:
         expr: |
           max by (cluster,namespace,pod,workload_kind,workload) (
             label_replace(
-              max by (cluster,namespace,pod,replicaset) (label_replace(kube_pod_owner{cluster!="",owner_kind="ReplicaSet",owner_is_controller="true"}, "replicaset", "$1", "owner_name", "(.+)"))
+              max by (cluster,namespace,pod,replicaset) (label_replace(kube_pod_owner{owner_kind="ReplicaSet",owner_is_controller="true"}, "replicaset", "$1", "owner_name", "(.+)"))
               * on(cluster,namespace,replicaset) group_left(workload)
-              max by (cluster,namespace,replicaset,workload) (label_replace(kube_replicaset_owner{cluster!="",owner_kind="Deployment",owner_is_controller="true"}, "workload", "$1", "owner_name", "(.+)")),
+              max by (cluster,namespace,replicaset,workload) (label_replace(kube_replicaset_owner{owner_kind="Deployment",owner_is_controller="true"}, "workload", "$1", "owner_name", "(.+)")),
               "workload_kind", "Deployment", "", "")
             or
             label_replace(
-              max by (cluster,namespace,pod,workload) (label_replace(kube_pod_owner{cluster!="",owner_kind="StatefulSet",owner_is_controller="true"}, "workload", "$1", "owner_name", "(.+)")),
+              max by (cluster,namespace,pod,workload) (label_replace(kube_pod_owner{owner_kind="StatefulSet",owner_is_controller="true"}, "workload", "$1", "owner_name", "(.+)")),
               "workload_kind", "StatefulSet", "", "")
           )
       - record: kubeopt:workload:inventory
         expr: |
           max by (cluster,namespace,workload_kind,workload) (
-            label_replace(label_replace(kube_deployment_spec_replicas{cluster!=""}, "workload", "$1", "deployment", "(.+)"), "workload_kind", "Deployment", "", "")
+            label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "workload_kind", "Deployment", "", "")
             or
-            label_replace(label_replace(kube_statefulset_replicas{cluster!=""}, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "", "")
+            label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "", "")
           )
       - record: kubeopt:workload:available
         expr: |
           max by (cluster,namespace,workload_kind,workload) (
-            label_replace(label_replace(kube_deployment_status_replicas_available{cluster!=""}, "workload", "$1", "deployment", "(.+)"), "workload_kind", "Deployment", "", "")
+            label_replace(label_replace(kube_deployment_status_replicas_available, "workload", "$1", "deployment", "(.+)"), "workload_kind", "Deployment", "", "")
             or
-            label_replace(label_replace(kube_statefulset_status_replicas_available{cluster!=""}, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "", "")
+            label_replace(label_replace(kube_statefulset_status_replicas_available, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "", "")
           )
 
       # ---------- Usage theo Pod/container (không phụ thuộc loại workload) ----------
       - record: kubeopt:container_cpu:cores
         expr: |
-          max by (cluster,namespace,pod,container) (rate(container_cpu_usage_seconds_total{cluster!="",namespace!="",pod!="",container!="",container!="POD"}[5m]))
+          max by (cluster,namespace,pod,container) (rate(container_cpu_usage_seconds_total{namespace!="",pod!="",container!="",container!="POD"}[5m]))
       - record: kubeopt:container_ram:bytes
         expr: |
-          max by (cluster,namespace,pod,container) (container_memory_working_set_bytes{cluster!="",namespace!="",pod!="",container!="",container!="POD"})
+          max by (cluster,namespace,pod,container) (container_memory_working_set_bytes{namespace!="",pod!="",container!="",container!="POD"})
       - record: kubeopt:container_running:bool
         expr: |
-          max by (cluster,namespace,pod,container) (kube_pod_container_status_running{cluster!=""}) == 1
+          max by (cluster,namespace,pod,container) (kube_pod_container_status_running) == 1
 
       # ---------- Container kỳ vọng ----------
       - record: kubeopt:workload_container:expected
@@ -114,7 +115,7 @@ groups:
       - record: kubeopt:container_cpu_requests:value
         expr: |
           max by (cluster,namespace,pod,container) (
-            kube_pod_container_resource_requests{cluster!="",resource="cpu",unit="core"}
+            kube_pod_container_resource_requests{resource="cpu",unit="core"}
           )
       - record: kubeopt:workload_container_cpu_requests:value
         expr: |
@@ -123,7 +124,7 @@ groups:
       - record: kubeopt:container_ram_requests:value
         expr: |
           max by (cluster,namespace,pod,container) (
-            kube_pod_container_resource_requests{cluster!="",resource="memory",unit="byte"}
+            kube_pod_container_resource_requests{resource="memory",unit="byte"}
           )
       - record: kubeopt:workload_container_ram_requests:value
         expr: |
@@ -132,7 +133,7 @@ groups:
       - record: kubeopt:container_cpu_limits:value
         expr: |
           max by (cluster,namespace,pod,container) (
-            kube_pod_container_resource_limits{cluster!="",resource="cpu",unit="core"}
+            kube_pod_container_resource_limits{resource="cpu",unit="core"}
           )
       - record: kubeopt:workload_container_cpu_limits:value
         expr: |
@@ -141,7 +142,7 @@ groups:
       - record: kubeopt:container_ram_limits:value
         expr: |
           max by (cluster,namespace,pod,container) (
-            kube_pod_container_resource_limits{cluster!="",resource="memory",unit="byte"}
+            kube_pod_container_resource_limits{resource="memory",unit="byte"}
           )
       - record: kubeopt:workload_container_ram_limits:value
         expr: |
