@@ -138,3 +138,20 @@ spec:
           expr: |
             (kubeopt:container_ram_limits:value * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info)
               and on(cluster,namespace,workload_kind,workload,container,pod) kubeopt:workload_container:expected
+  
+        - record: kubeopt:workload_container_startup:started_at
+          expr: |
+            (
+              max by (cluster,namespace,pod,container) (kube_pod_container_state_started)
+                and on(cluster,namespace,pod,container)
+              ((time() - max by (cluster,namespace,pod,container) (kube_pod_container_state_started)) < 600)
+            )
+            * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info
+        - record: kubeopt:workload_container_startup_cpu:cores
+          expr: |
+            kubeopt:workload_container_cpu:cores
+              and on(cluster,namespace,pod,container) kubeopt:workload_container_startup:started_at
+        - record: kubeopt:workload_container_startup_ram:bytes
+          expr: |
+            kubeopt:workload_container_ram:bytes
+              and on(cluster,namespace,pod,container) kubeopt:workload_container_startup:started_at
