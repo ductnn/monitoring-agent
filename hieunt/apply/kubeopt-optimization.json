@@ -1341,7 +1341,7 @@
     {
       "id": 26,
       "type": "row",
-      "title": "3. HPA đề xuất",
+      "title": "3. HPA hiện có (chỉ workload có HPA)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -1354,8 +1354,8 @@
     {
       "id": 16,
       "type": "table",
-      "title": "HPA đề xuất (min ${hpa_min} → max ${hpa_max}, CPU ${hpa_cpu}%, RAM ${hpa_ram}%)",
-      "description": "HPA autoscaling/v2 đề xuất cho từng workload: minReplicas ${hpa_min}, maxReplicas ${hpa_max}, CPU averageUtilization ${hpa_cpu}%, memory averageUtilization ${hpa_ram}% (tính trên request đề xuất). HPA hiện có = số HPA đang trỏ vào workload (0 = chưa có).",
+      "title": "HPA hiện có so với chuẩn (min ${hpa_min} → max ${hpa_max}, CPU ${hpa_cpu}%, RAM ${hpa_ram}%)",
+      "description": "Chỉ liệt kê Deployment/StatefulSet đang có HPA. Cột 'So với chuẩn' = Đúng chuẩn khi min/max replicas, CPU và RAM averageUtilization đều bằng chuẩn; thiếu target CPU hoặc RAM cũng tính là lệch. Ô trống = HPA không có target đó. Replicas max (${window}): nếu bằng 'max hiện tại' thì HPA đã chạm trần trong cửa sổ.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1373,11 +1373,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
+          "expr": "max by (cluster,namespace,horizontalpodautoscaler) (kube_horizontalpodautoscaler_status_current_replicas{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) * on(cluster,namespace,horizontalpodautoscaler) group_left(workload_kind,workload) (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
           "legendFormat": "__auto",
+          "format": "table",
           "instant": true,
           "range": false,
-          "format": "table"
+          "editorMode": "code"
         },
         {
           "refId": "B",
@@ -1385,11 +1386,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "count by (cluster,namespace,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"}) or on(cluster,namespace,workload_kind,workload) 0 * max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
+          "expr": "max by (cluster,namespace,horizontalpodautoscaler) (max_over_time(kube_horizontalpodautoscaler_status_current_replicas{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}[${window}])) * on(cluster,namespace,horizontalpodautoscaler) group_left(workload_kind,workload) (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
           "legendFormat": "__auto",
+          "format": "table",
           "instant": true,
           "range": false,
-          "format": "table"
+          "editorMode": "code"
         },
         {
           "refId": "C",
@@ -1397,11 +1399,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "${hpa_min} + 0 * max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
+          "expr": "max by (cluster,namespace,horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_min_replicas{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) * on(cluster,namespace,horizontalpodautoscaler) group_left(workload_kind,workload) (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
           "legendFormat": "__auto",
+          "format": "table",
           "instant": true,
           "range": false,
-          "format": "table"
+          "editorMode": "code"
         },
         {
           "refId": "D",
@@ -1409,11 +1412,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "${hpa_max} + 0 * max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
+          "expr": "max by (cluster,namespace,horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) * on(cluster,namespace,horizontalpodautoscaler) group_left(workload_kind,workload) (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
           "legendFormat": "__auto",
+          "format": "table",
           "instant": true,
           "range": false,
-          "format": "table"
+          "editorMode": "code"
         },
         {
           "refId": "E",
@@ -1421,11 +1425,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "${hpa_cpu} + 0 * max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
+          "expr": "max by (cluster,namespace,horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_target_metric{cluster=~\"${cluster}\",namespace=~\"${namespace}\",metric_name=\"cpu\",metric_target_type=\"utilization\"}) * on(cluster,namespace,horizontalpodautoscaler) group_left(workload_kind,workload) (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
           "legendFormat": "__auto",
+          "format": "table",
           "instant": true,
           "range": false,
-          "format": "table"
+          "editorMode": "code"
         },
         {
           "refId": "F",
@@ -1433,11 +1438,77 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "${hpa_ram} + 0 * max by (cluster,namespace,workload_kind,workload) (kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
+          "expr": "max by (cluster,namespace,horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_target_metric{cluster=~\"${cluster}\",namespace=~\"${namespace}\",metric_name=\"memory\",metric_target_type=\"utilization\"}) * on(cluster,namespace,horizontalpodautoscaler) group_left(workload_kind,workload) (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
           "legendFormat": "__auto",
+          "format": "table",
           "instant": true,
           "range": false,
-          "format": "table"
+          "editorMode": "code"
+        },
+        {
+          "refId": "G",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "((max by (cluster,namespace,horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_min_replicas{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) * on(cluster,namespace,horizontalpodautoscaler) group_left(workload_kind,workload) (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})) == bool ${hpa_min} or 0 * (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})) * ((max by (cluster,namespace,horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_max_replicas{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}) * on(cluster,namespace,horizontalpodautoscaler) group_left(workload_kind,workload) (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})) == bool ${hpa_max} or 0 * (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})) * ((max by (cluster,namespace,horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_target_metric{cluster=~\"${cluster}\",namespace=~\"${namespace}\",metric_name=\"cpu\",metric_target_type=\"utilization\"}) * on(cluster,namespace,horizontalpodautoscaler) group_left(workload_kind,workload) (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})) == bool ${hpa_cpu} or 0 * (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})) * ((max by (cluster,namespace,horizontalpodautoscaler) (kube_horizontalpodautoscaler_spec_target_metric{cluster=~\"${cluster}\",namespace=~\"${namespace}\",metric_name=\"memory\",metric_target_type=\"utilization\"}) * on(cluster,namespace,horizontalpodautoscaler) group_left(workload_kind,workload) (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})) == bool ${hpa_ram} or 0 * (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"}))",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "H",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "${hpa_min} + 0 * (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "I",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "${hpa_max} + 0 * (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "J",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "${hpa_cpu} + 0 * (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
+        },
+        {
+          "refId": "K",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "${hpa_ram} + 0 * (max by (cluster,namespace,horizontalpodautoscaler,workload_kind,workload) (label_replace(label_replace(kube_horizontalpodautoscaler_info{cluster=~\"${cluster}\",namespace=~\"${namespace}\",scaletargetref_kind=~\"Deployment|StatefulSet\"}, \"workload\", \"$1\", \"scaletargetref_name\", \"(.+)\"), \"workload_kind\", \"$1\", \"scaletargetref_kind\", \"(.+)\")) and on(cluster,namespace,workload_kind,workload) kubeopt:workload:inventory{cluster=~\"${cluster}\",namespace=~\"${namespace}\",workload_kind=~\"${workload_kind}\",workload=~\"${workload}\"})",
+          "legendFormat": "__auto",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "editorMode": "code"
         }
       ],
       "transformations": [
@@ -1457,20 +1528,32 @@
               "namespace": 0,
               "workload_kind": 1,
               "workload": 2,
-              "Value #A": 3,
-              "Value #B": 4,
-              "Value #C": 5,
-              "Value #D": 6,
-              "Value #E": 7,
-              "Value #F": 8
+              "horizontalpodautoscaler": 3,
+              "Value #A": 4,
+              "Value #B": 5,
+              "Value #C": 6,
+              "Value #D": 7,
+              "Value #E": 8,
+              "Value #F": 9,
+              "Value #G": 10,
+              "Value #H": 11,
+              "Value #I": 12,
+              "Value #J": 13,
+              "Value #K": 14
             },
             "renameByName": {
               "Value #A": "Replicas hiện tại",
-              "Value #B": "HPA hiện có",
-              "Value #C": "minReplicas đề xuất",
-              "Value #D": "maxReplicas đề xuất",
-              "Value #E": "CPU target %",
-              "Value #F": "RAM target %"
+              "Value #B": "Replicas max (${window})",
+              "Value #C": "min hiện tại",
+              "Value #D": "max hiện tại",
+              "Value #E": "CPU target hiện tại",
+              "Value #F": "RAM target hiện tại",
+              "Value #G": "So với chuẩn",
+              "Value #H": "min đề xuất",
+              "Value #I": "max đề xuất",
+              "Value #J": "CPU target đề xuất",
+              "Value #K": "RAM target đề xuất",
+              "horizontalpodautoscaler": "HPA"
             }
           }
         }
@@ -1483,13 +1566,14 @@
               "type": "auto"
             }
           },
-          "decimals": 0
+          "decimals": 0,
+          "noValue": "—"
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "CPU target %"
+              "options": "CPU target hiện tại"
             },
             "properties": [
               {
@@ -1501,12 +1585,71 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "RAM target %"
+              "options": "RAM target hiện tại"
             },
             "properties": [
               {
                 "id": "unit",
                 "value": "percent"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU target đề xuất"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RAM target đề xuất"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "So với chuẩn"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "Đúng chuẩn",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "Lệch chuẩn",
+                        "color": "orange",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
               }
             ]
           }
@@ -1517,7 +1660,13 @@
         "cellHeight": "sm",
         "footer": {
           "show": false
-        }
+        },
+        "sortBy": [
+          {
+            "displayName": "So với chuẩn",
+            "desc": false
+          }
+        ]
       }
     },
     {
