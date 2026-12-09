@@ -14,7 +14,7 @@
     "from": "now-24h",
     "to": "now"
   },
-  "refresh": "1m",
+  "refresh": "",
   "timepicker": {
     "refresh_intervals": [
       "30s",
@@ -52,7 +52,7 @@
           "refId": "var-cluster",
           "qryType": 1
         },
-        "refresh": 2,
+        "refresh": 1,
         "sort": 1,
         "multi": false,
         "includeAll": true,
@@ -76,7 +76,7 @@
           "refId": "var-namespace",
           "qryType": 1
         },
-        "refresh": 2,
+        "refresh": 1,
         "sort": 1,
         "multi": true,
         "includeAll": true,
@@ -127,15 +127,40 @@
   },
   "links": [
     {
-      "type": "dashboards",
-      "tags": [
-        "kubeopt"
-      ],
+      "type": "link",
+      "title": "1. Cluster",
+      "icon": "dashboard",
+      "tags": [],
       "asDropdown": false,
+      "targetBlank": false,
+      "url": "/d/k8s-res-cluster",
       "includeVars": true,
       "keepTime": true,
-      "title": "kubeopt",
-      "icon": "external link"
+      "tooltip": ""
+    },
+    {
+      "type": "link",
+      "title": "3. Workload",
+      "icon": "dashboard",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "url": "/d/k8s-res-workload?${cluster:queryparam}",
+      "includeVars": false,
+      "keepTime": true,
+      "tooltip": ""
+    },
+    {
+      "type": "link",
+      "title": "4. Optimization",
+      "icon": "dashboard",
+      "tags": [],
+      "asDropdown": false,
+      "targetBlank": false,
+      "url": "/d/k8s-res-optimization",
+      "includeVars": true,
+      "keepTime": true,
+      "tooltip": ""
     }
   ],
   "panels": [
