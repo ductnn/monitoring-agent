@@ -1,0 +1,282 @@
+# Bước 1 cho cụm KHÔNG có Prometheus Operator (Prometheus cài bằng manifest, cần >= 2.53).
+# Dùng file này THAY cho 01-prometheus-rules.yaml, không apply cả hai.
+# Trước khi apply: sửa metadata.namespace thành namespace của Prometheus.
+#
+# Prometheus chỉ đọc file này sau khi sửa thêm 2 chỗ trong manifest của Prometheus:
+#
+# a) prometheus.yml (thêm một dòng vào rule_files, giữ các dòng đang có):
+#      rule_files:
+#        - /etc/prometheus-rules/*.yml
+#
+# b) Deployment/StatefulSet của Prometheus:
+#      containers:
+#        - name: prometheus
+#          volumeMounts:
+#            - name: kubeopt-rules
+#              mountPath: /etc/prometheus-rules
+#              readOnly: true
+#      volumes:
+#        - name: kubeopt-rules
+#          configMap:
+#            name: kubeopt-rules
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kubeopt-rules
+  namespace: monitoring
+data:
+  kubeopt-rules.yml: |
+    groups:
+      - name: kubeopt-k8s-resource
+        interval: 1m
+        query_offset: 1m
+        rules:
+          - record: kubeopt:pod_workload:info
+            expr: |
+              max by (cluster,namespace,pod,workload_kind,workload) (
+                label_replace(
+                  max by (cluster,namespace,pod,replicaset) (label_replace(kube_pod_owner{owner_kind="ReplicaSet",owner_is_controller="true"}, "replicaset", "$1", "owner_name", "(.+)"))
+                  * on(cluster,namespace,replicaset) group_left(workload)
+                  max by (cluster,namespace,replicaset,workload) (label_replace(kube_replicaset_owner{owner_kind="Deployment",owner_is_controller="true"}, "workload", "$1", "owner_name", "(.+)")),
+                  "workload_kind", "Deployment", "", "")
+                or
+                label_replace(
+                  max by (cluster,namespace,pod,workload) (label_replace(kube_pod_owner{owner_kind="StatefulSet",owner_is_controller="true"}, "workload", "$1", "owner_name", "(.+)")),
+                  "workload_kind", "StatefulSet", "", "")
+              )
+          - record: kubeopt:workload:inventory
+            expr: |
+              max by (cluster,namespace,workload_kind,workload) (
+                label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "workload_kind", "Deployment", "", "")
+                or
+                label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "", "")
+              )
+          - record: kubeopt:workload:available
+            expr: |
+              max by (cluster,namespace,workload_kind,workload) (
+                label_replace(label_replace(kube_deployment_status_replicas_available, "workload", "$1", "deployment", "(.+)"), "workload_kind", "Deployment", "", "")
+                or
+                label_replace(label_replace(kube_statefulset_status_replicas_available, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "", "")
+              )
+  
+          - record: kubeopt:container_cpu:cores
+            expr: |
+              max by (cluster,namespace,pod,container) (rate(container_cpu_usage_seconds_total{namespace!="",pod!="",container!="",container!="POD"}[5m]))
+          - record: kubeopt:container_ram:bytes
+            expr: |
+              max by (cluster,namespace,pod,container) (container_memory_working_set_bytes{namespace!="",pod!="",container!="",container!="POD"})
+          - record: kubeopt:container_running:bool
+            expr: |
+              max by (cluster,namespace,pod,container) (kube_pod_container_status_running) == 1
+  
+          - record: kubeopt:workload_container:expected
+            expr: |
+              kubeopt:container_running:bool * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info
+          - record: kubeopt:workload_container:expected_count
+            expr: |
+              count by (cluster,namespace,workload_kind,workload,container) (kubeopt:workload_container:expected)
+          - record: kubeopt:workload:expected_containers
+            expr: |
+              count by (cluster,namespace,workload_kind,workload) (kubeopt:workload_container:expected)
+  
+          - record: kubeopt:workload_container_cpu:cores
+            expr: |
+              (kubeopt:container_cpu:cores * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info)
+                and on(cluster,namespace,workload_kind,workload,container,pod) kubeopt:workload_container:expected
+          - record: kubeopt:workload_cpu:cores
+            expr: |
+              sum by (cluster,namespace,workload_kind,workload) (kubeopt:workload_container_cpu:cores)
+                and on(cluster,namespace,workload_kind,workload) (
+                  count by (cluster,namespace,workload_kind,workload) (kubeopt:workload_container_cpu:cores)
+                  == on(cluster,namespace,workload_kind,workload) kubeopt:workload:expected_containers
+                )
+          - record: kubeopt:workload_container_peak_cpu:cores
+            expr: |
+              max by (cluster,namespace,workload_kind,workload,container) (kubeopt:workload_container_cpu:cores
+                and on(cluster,namespace,workload_kind,workload,container) (
+                  count by (cluster,namespace,workload_kind,workload,container) (kubeopt:workload_container_cpu:cores)
+                  == on(cluster,namespace,workload_kind,workload,container) kubeopt:workload_container:expected_count
+                ))
+  
+          - record: kubeopt:workload_container_ram:bytes
+            expr: |
+              (kubeopt:container_ram:bytes * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info)
+                and on(cluster,namespace,workload_kind,workload,container,pod) kubeopt:workload_container:expected
+          - record: kubeopt:workload_ram:bytes
+            expr: |
+              sum by (cluster,namespace,workload_kind,workload) (kubeopt:workload_container_ram:bytes)
+                and on(cluster,namespace,workload_kind,workload) (
+                  count by (cluster,namespace,workload_kind,workload) (kubeopt:workload_container_ram:bytes)
+                  == on(cluster,namespace,workload_kind,workload) kubeopt:workload:expected_containers
+                )
+          - record: kubeopt:workload_container_peak_ram:bytes
+            expr: |
+              max by (cluster,namespace,workload_kind,workload,container) (kubeopt:workload_container_ram:bytes
+                and on(cluster,namespace,workload_kind,workload,container) (
+                  count by (cluster,namespace,workload_kind,workload,container) (kubeopt:workload_container_ram:bytes)
+                  == on(cluster,namespace,workload_kind,workload,container) kubeopt:workload_container:expected_count
+                ))
+  
+          - record: kubeopt:container_cpu_requests:value
+            expr: |
+              max by (cluster,namespace,pod,container) (
+                kube_pod_container_resource_requests{resource="cpu",unit="core"}
+              )
+          - record: kubeopt:workload_container_cpu_requests:value
+            expr: |
+              (kubeopt:container_cpu_requests:value * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info)
+                and on(cluster,namespace,workload_kind,workload,container,pod) kubeopt:workload_container:expected
+          - record: kubeopt:container_ram_requests:value
+            expr: |
+              max by (cluster,namespace,pod,container) (
+                kube_pod_container_resource_requests{resource="memory",unit="byte"}
+              )
+          - record: kubeopt:workload_container_ram_requests:value
+            expr: |
+              (kubeopt:container_ram_requests:value * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info)
+                and on(cluster,namespace,workload_kind,workload,container,pod) kubeopt:workload_container:expected
+          - record: kubeopt:container_cpu_limits:value
+            expr: |
+              max by (cluster,namespace,pod,container) (
+                kube_pod_container_resource_limits{resource="cpu",unit="core"}
+              )
+          - record: kubeopt:workload_container_cpu_limits:value
+            expr: |
+              (kubeopt:container_cpu_limits:value * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info)
+                and on(cluster,namespace,workload_kind,workload,container,pod) kubeopt:workload_container:expected
+          - record: kubeopt:container_ram_limits:value
+            expr: |
+              max by (cluster,namespace,pod,container) (
+                kube_pod_container_resource_limits{resource="memory",unit="byte"}
+              )
+          - record: kubeopt:workload_container_ram_limits:value
+            expr: |
+              (kubeopt:container_ram_limits:value * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info)
+                and on(cluster,namespace,workload_kind,workload,container,pod) kubeopt:workload_container:expected
+  
+          - record: kubeopt:workload_container_startup:started_at
+            expr: |
+              (
+                max by (cluster,namespace,pod,container) (kube_pod_container_state_started)
+                  and on(cluster,namespace,pod,container)
+                ((time() - max by (cluster,namespace,pod,container) (kube_pod_container_state_started)) < 600)
+              )
+              * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info
+          - record: kubeopt:workload_container_startup_cpu:cores
+            expr: |
+              kubeopt:workload_container_cpu:cores
+                and on(cluster,namespace,pod,container) kubeopt:workload_container_startup:started_at
+          - record: kubeopt:workload_container_startup_ram:bytes
+            expr: |
+              kubeopt:workload_container_ram:bytes
+                and on(cluster,namespace,pod,container) kubeopt:workload_container_startup:started_at
+  
+      - name: kubeopt-throttle
+        interval: 1m
+        query_offset: 1m
+        rules:
+        - record: kubeopt:workload_container_throttle:percent
+          expr: |
+            100 * sum by (cluster,namespace,workload_kind,workload,container) ((max by (cluster,namespace,pod,container) (rate(container_cpu_cfs_throttled_periods_total{pod!="",container!="",container!="POD"}[5m])) * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info) and on(cluster,namespace,workload_kind,workload,container,pod) kubeopt:workload_container:expected) / on(cluster,namespace,workload_kind,workload,container) (sum by (cluster,namespace,workload_kind,workload,container) ((max by (cluster,namespace,pod,container) (rate(container_cpu_cfs_periods_total{pod!="",container!="",container!="POD"}[5m])) * on(cluster,namespace,pod) group_left(workload_kind,workload) kubeopt:pod_workload:info) and on(cluster,namespace,workload_kind,workload,container,pod) kubeopt:workload_container:expected) > 0)
+      - name: kubeopt-rollup-24h
+        interval: 10m
+        query_offset: 2m
+        rules:
+        - record: kubeopt:workload_container_expected_minutes:24h
+          expr: |
+            count_over_time(kubeopt:workload_container:expected_count[24h])
+        - record: kubeopt:workload_container_cpu_p95:24h
+          expr: |
+            quantile_over_time(0.95, kubeopt:workload_container_peak_cpu:cores[24h])
+        - record: kubeopt:workload_container_cpu_p99:24h
+          expr: |
+            quantile_over_time(0.99, kubeopt:workload_container_peak_cpu:cores[24h])
+        - record: kubeopt:workload_container_cpu_max:24h
+          expr: |
+            max_over_time(kubeopt:workload_container_peak_cpu:cores[24h])
+        - record: kubeopt:workload_container_cpu_samples:24h
+          expr: |
+            count_over_time(kubeopt:workload_container_peak_cpu:cores[24h])
+        - record: kubeopt:workload_container_ram_p95:24h
+          expr: |
+            quantile_over_time(0.95, kubeopt:workload_container_peak_ram:bytes[24h])
+        - record: kubeopt:workload_container_ram_p99:24h
+          expr: |
+            quantile_over_time(0.99, kubeopt:workload_container_peak_ram:bytes[24h])
+        - record: kubeopt:workload_container_ram_max:24h
+          expr: |
+            max_over_time(kubeopt:workload_container_peak_ram:bytes[24h])
+        - record: kubeopt:workload_container_ram_samples:24h
+          expr: |
+            count_over_time(kubeopt:workload_container_peak_ram:bytes[24h])
+        - record: kubeopt:workload_container_throttle_p95:24h
+          expr: |
+            quantile_over_time(0.95, kubeopt:workload_container_throttle:percent[24h])
+        - record: kubeopt:workload_container_throttle_max:24h
+          expr: |
+            max_over_time(kubeopt:workload_container_throttle:percent[24h])
+      - name: kubeopt-rollup-7d
+        interval: 1h
+        query_offset: 2m
+        rules:
+        - record: kubeopt:workload_container_expected_minutes:7d
+          expr: |
+            count_over_time(kubeopt:workload_container:expected_count[7d])
+        - record: kubeopt:workload_container_cpu_p95:7d
+          expr: |
+            quantile_over_time(0.95, kubeopt:workload_container_peak_cpu:cores[7d])
+        - record: kubeopt:workload_container_cpu_p99:7d
+          expr: |
+            quantile_over_time(0.99, kubeopt:workload_container_peak_cpu:cores[7d])
+        - record: kubeopt:workload_container_cpu_max:7d
+          expr: |
+            max_over_time(kubeopt:workload_container_peak_cpu:cores[7d])
+        - record: kubeopt:workload_container_cpu_samples:7d
+          expr: |
+            count_over_time(kubeopt:workload_container_peak_cpu:cores[7d])
+        - record: kubeopt:workload_container_ram_p95:7d
+          expr: |
+            quantile_over_time(0.95, kubeopt:workload_container_peak_ram:bytes[7d])
+        - record: kubeopt:workload_container_ram_p99:7d
+          expr: |
+            quantile_over_time(0.99, kubeopt:workload_container_peak_ram:bytes[7d])
+        - record: kubeopt:workload_container_ram_max:7d
+          expr: |
+            max_over_time(kubeopt:workload_container_peak_ram:bytes[7d])
+        - record: kubeopt:workload_container_ram_samples:7d
+          expr: |
+            count_over_time(kubeopt:workload_container_peak_ram:bytes[7d])
+        - record: kubeopt:workload_container_throttle_p95:7d
+          expr: |
+            quantile_over_time(0.95, kubeopt:workload_container_throttle:percent[7d])
+        - record: kubeopt:workload_container_throttle_max:7d
+          expr: |
+            max_over_time(kubeopt:workload_container_throttle:percent[7d])
+      - name: kubeopt-rollup-config
+        interval: 5m
+        query_offset: 2m
+        rules:
+        - record: kubeopt:workload_container_cpu_requests_changed:24h
+          expr: |
+            max by (cluster,namespace,workload_kind,workload,container) (max_over_time(kubeopt:workload_container_cpu_requests:value[24h:5m])) != bool on(cluster,namespace,workload_kind,workload,container) min by (cluster,namespace,workload_kind,workload,container) (min_over_time(kubeopt:workload_container_cpu_requests:value[24h:5m]))
+        - record: kubeopt:workload_container_cpu_limits_changed:24h
+          expr: |
+            max by (cluster,namespace,workload_kind,workload,container) (max_over_time(kubeopt:workload_container_cpu_limits:value[24h:5m])) != bool on(cluster,namespace,workload_kind,workload,container) min by (cluster,namespace,workload_kind,workload,container) (min_over_time(kubeopt:workload_container_cpu_limits:value[24h:5m]))
+        - record: kubeopt:workload_container_ram_requests_changed:24h
+          expr: |
+            max by (cluster,namespace,workload_kind,workload,container) (max_over_time(kubeopt:workload_container_ram_requests:value[24h:5m])) != bool on(cluster,namespace,workload_kind,workload,container) min by (cluster,namespace,workload_kind,workload,container) (min_over_time(kubeopt:workload_container_ram_requests:value[24h:5m]))
+        - record: kubeopt:workload_container_ram_limits_changed:24h
+          expr: |
+            max by (cluster,namespace,workload_kind,workload,container) (max_over_time(kubeopt:workload_container_ram_limits:value[24h:5m])) != bool on(cluster,namespace,workload_kind,workload,container) min by (cluster,namespace,workload_kind,workload,container) (min_over_time(kubeopt:workload_container_ram_limits:value[24h:5m]))
+        - record: kubeopt:workload_container_cpu_requests_changed:7d
+          expr: |
+            max by (cluster,namespace,workload_kind,workload,container) (max_over_time(kubeopt:workload_container_cpu_requests:value[7d:1h])) != bool on(cluster,namespace,workload_kind,workload,container) min by (cluster,namespace,workload_kind,workload,container) (min_over_time(kubeopt:workload_container_cpu_requests:value[7d:1h]))
+        - record: kubeopt:workload_container_cpu_limits_changed:7d
+          expr: |
+            max by (cluster,namespace,workload_kind,workload,container) (max_over_time(kubeopt:workload_container_cpu_limits:value[7d:1h])) != bool on(cluster,namespace,workload_kind,workload,container) min by (cluster,namespace,workload_kind,workload,container) (min_over_time(kubeopt:workload_container_cpu_limits:value[7d:1h]))
+        - record: kubeopt:workload_container_ram_requests_changed:7d
+          expr: |
+            max by (cluster,namespace,workload_kind,workload,container) (max_over_time(kubeopt:workload_container_ram_requests:value[7d:1h])) != bool on(cluster,namespace,workload_kind,workload,container) min by (cluster,namespace,workload_kind,workload,container) (min_over_time(kubeopt:workload_container_ram_requests:value[7d:1h]))
+        - record: kubeopt:workload_container_ram_limits_changed:7d
+          expr: |
+            max by (cluster,namespace,workload_kind,workload,container) (max_over_time(kubeopt:workload_container_ram_limits:value[7d:1h])) != bool on(cluster,namespace,workload_kind,workload,container) min by (cluster,namespace,workload_kind,workload,container) (min_over_time(kubeopt:workload_container_ram_limits:value[7d:1h]))
