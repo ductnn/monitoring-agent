@@ -482,7 +482,7 @@
     {
       "type": "stat",
       "title": "Workload trong inventory",
-      "description": "Deployment + StatefulSet (kubeopt:workload:inventory)",
+      "description": "Deployment + StatefulSet + DaemonSet (kubeopt:workload:inventory)",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1000,7 +1000,7 @@
     {
       "type": "table",
       "title": "Bảng namespace",
-      "description": "Bấm namespace để mở tầng 2. Namespace không có Deployment/StatefulSet để trống cột workload/độ phủ.",
+      "description": "Bấm namespace để mở tầng 2. Namespace không có Deployment/StatefulSet/DaemonSet để trống cột workload/độ phủ.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"

@@ -1,4 +1,4 @@
-# Bước 1: recording rules kubeopt:* (cho cụm dùng Prometheus Operator / kube-prometheus-stack).
+# Bước 1: recording rules kubeopt:* — Deployment, StatefulSet, DaemonSet (cho cụm dùng Prometheus Operator / kube-prometheus-stack).
 # Trước khi apply, sửa 2 chỗ cho đúng cụm:
 #   - metadata.namespace: namespace của Prometheus
 #   - metadata.labels.release: phải khớp ruleSelector của Prometheus
@@ -28,6 +28,10 @@ spec:
               label_replace(
                 max by (cluster,namespace,pod,workload) (label_replace(kube_pod_owner{owner_kind="StatefulSet",owner_is_controller="true"}, "workload", "$1", "owner_name", "(.+)")),
                 "workload_kind", "StatefulSet", "", "")
+              or
+              label_replace(
+                max by (cluster,namespace,pod,workload) (label_replace(kube_pod_owner{owner_kind="DaemonSet",owner_is_controller="true"}, "workload", "$1", "owner_name", "(.+)")),
+                "workload_kind", "DaemonSet", "", "")
             )
         - record: kubeopt:workload:inventory
           expr: |
@@ -35,6 +39,8 @@ spec:
               label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "workload_kind", "Deployment", "", "")
               or
               label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "", "")
+              or
+              label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "workload_kind", "DaemonSet", "", "")
             )
         - record: kubeopt:workload:available
           expr: |
@@ -42,6 +48,8 @@ spec:
               label_replace(label_replace(kube_deployment_status_replicas_available, "workload", "$1", "deployment", "(.+)"), "workload_kind", "Deployment", "", "")
               or
               label_replace(label_replace(kube_statefulset_status_replicas_available, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "", "")
+              or
+              label_replace(label_replace(kube_daemonset_status_number_available, "workload", "$1", "daemonset", "(.+)"), "workload_kind", "DaemonSet", "", "")
             )
   
         - record: kubeopt:container_cpu:cores

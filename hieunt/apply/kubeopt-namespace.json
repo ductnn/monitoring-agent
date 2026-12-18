@@ -700,7 +700,7 @@
     {
       "type": "row",
       "id": 10,
-      "title": "Workload (Deployment + StatefulSet)",
+      "title": "Workload (Deployment + StatefulSet + DaemonSet)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -1063,7 +1063,7 @@
     {
       "type": "table",
       "title": "Workload: team + annotation",
-      "description": "Annotation trên Deployment/StatefulSet (không đọc annotation Pod). Ô trống = không đặt. Workload ghi đè namespace, namespace ghi đè policy mặc định (DESIGN.md §4).",
+      "description": "Annotation trên Deployment/StatefulSet/DaemonSet (không đọc annotation Pod). Ô trống = không đặt. Workload ghi đè namespace, namespace ghi đè policy mặc định (DESIGN.md §4).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1075,7 +1075,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (cluster,namespace,workload_kind,workload,label_team) (label_replace(label_replace(kube_deployment_labels{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"deployment\", \"(.+)\"), \"workload_kind\", \"Deployment\", \"\", \"\") or label_replace(label_replace(kube_statefulset_labels{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"statefulset\", \"(.+)\"), \"workload_kind\", \"StatefulSet\", \"\", \"\"))",
+          "expr": "max by (cluster,namespace,workload_kind,workload,label_team) (label_replace(label_replace(kube_deployment_labels{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"deployment\", \"(.+)\"), \"workload_kind\", \"Deployment\", \"\", \"\") or label_replace(label_replace(kube_statefulset_labels{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"statefulset\", \"(.+)\"), \"workload_kind\", \"StatefulSet\", \"\", \"\") or label_replace(label_replace(kube_daemonset_labels{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"daemonset\", \"(.+)\"), \"workload_kind\", \"DaemonSet\", \"\", \"\"))",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,
@@ -1088,7 +1088,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (cluster,namespace,workload_kind,workload,annotation_kubeopt_io_ignore,annotation_kubeopt_io_headroom_cpu,annotation_kubeopt_io_headroom_memory,annotation_kubeopt_io_min_cpu,annotation_kubeopt_io_min_memory,annotation_kubeopt_io_cpu_limit_policy,annotation_kubeopt_io_max_decrease,annotation_kubeopt_io_helm_values_path) (label_replace(label_replace(kube_deployment_annotations{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"deployment\", \"(.+)\"), \"workload_kind\", \"Deployment\", \"\", \"\") or label_replace(label_replace(kube_statefulset_annotations{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"statefulset\", \"(.+)\"), \"workload_kind\", \"StatefulSet\", \"\", \"\"))",
+          "expr": "max by (cluster,namespace,workload_kind,workload,annotation_kubeopt_io_ignore,annotation_kubeopt_io_headroom_cpu,annotation_kubeopt_io_headroom_memory,annotation_kubeopt_io_min_cpu,annotation_kubeopt_io_min_memory,annotation_kubeopt_io_cpu_limit_policy,annotation_kubeopt_io_max_decrease,annotation_kubeopt_io_helm_values_path) (label_replace(label_replace(kube_deployment_annotations{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"deployment\", \"(.+)\"), \"workload_kind\", \"Deployment\", \"\", \"\") or label_replace(label_replace(kube_statefulset_annotations{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"statefulset\", \"(.+)\"), \"workload_kind\", \"StatefulSet\", \"\", \"\") or label_replace(label_replace(kube_daemonset_annotations{cluster=~\"${cluster}\",namespace=~\"${namespace}\"}, \"workload\", \"$1\", \"daemonset\", \"(.+)\"), \"workload_kind\", \"DaemonSet\", \"\", \"\"))",
           "legendFormat": "__auto",
           "format": "table",
           "instant": true,

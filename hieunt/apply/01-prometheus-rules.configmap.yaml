@@ -43,6 +43,10 @@ data:
                 label_replace(
                   max by (cluster,namespace,pod,workload) (label_replace(kube_pod_owner{owner_kind="StatefulSet",owner_is_controller="true"}, "workload", "$1", "owner_name", "(.+)")),
                   "workload_kind", "StatefulSet", "", "")
+                or
+                label_replace(
+                  max by (cluster,namespace,pod,workload) (label_replace(kube_pod_owner{owner_kind="DaemonSet",owner_is_controller="true"}, "workload", "$1", "owner_name", "(.+)")),
+                  "workload_kind", "DaemonSet", "", "")
               )
           - record: kubeopt:workload:inventory
             expr: |
@@ -50,6 +54,8 @@ data:
                 label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "workload_kind", "Deployment", "", "")
                 or
                 label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "", "")
+                or
+                label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "workload_kind", "DaemonSet", "", "")
               )
           - record: kubeopt:workload:available
             expr: |
@@ -57,6 +63,8 @@ data:
                 label_replace(label_replace(kube_deployment_status_replicas_available, "workload", "$1", "deployment", "(.+)"), "workload_kind", "Deployment", "", "")
                 or
                 label_replace(label_replace(kube_statefulset_status_replicas_available, "workload", "$1", "statefulset", "(.+)"), "workload_kind", "StatefulSet", "", "")
+                or
+                label_replace(label_replace(kube_daemonset_status_number_available, "workload", "$1", "daemonset", "(.+)"), "workload_kind", "DaemonSet", "", "")
               )
   
           - record: kubeopt:container_cpu:cores
